@@ -96,10 +96,10 @@ void clientProccessing(int s) {
     unsigned char arena_buf[8192];
     arena_init(&arena, arena_buf, 8192);
 
-    httpRequest request;
+    httpRequest request = {0};
     httpStatus status = parseRequest(&request, req_buffer, total, &arena);
 
-    httpResponse response;
+    httpResponse response = {0};
     defineBodyResponse(&response, &request, status);
     
     // Serialize
@@ -107,6 +107,8 @@ void clientProccessing(int s) {
     serializeResponse(res_buffer, sizeof(res_buffer), &response);
 
     send(client_fd, res_buffer, strlen(res_buffer), 0);
+
+    // Body send func
     send(client_fd, response.body, response.bodyLen, 0);
 
     close(client_fd);

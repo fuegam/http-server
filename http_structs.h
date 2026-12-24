@@ -1,5 +1,6 @@
 #pragma once
 #include <stddef.h>
+#include <stdio.h>
 
 typedef struct {
     char* key;
@@ -29,4 +30,8 @@ typedef struct {
     size_t headersCount;
     const char* body; // или const char*, если пока только текст
     size_t bodyLen;
+
+    // for files
+    FILE* file;
+    const char* contentType;
 } httpResponse;

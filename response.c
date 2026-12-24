@@ -1,8 +1,15 @@
 #include "response.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <limits.h>
+#include <sys/stat.h>
+#include <errno.h>
+
 #include "http_structs.h"
+
+#define DEFAULT_DOC_ROOT "./static"
 
 char* statusHelper(httpStatus status) {
     switch(status) {
@@ -14,6 +21,44 @@ char* statusHelper(httpStatus status) {
         case INTERNAL_SERVER_ERROR: return "500 Internal Server Error";
     }
     return "";
+}
+
+void fileGetter(char *root_path, char *req_path, httpResponse *response) {
+    char root[PATH_MAX];
+    if(realpath(root_path, root) == NULL) {
+        fprintf(stderr, "realpath: %s\n", strerror(errno));
+        return;
+    }
+
+    size_t len_root_path = strlen(root);
+    int written = snprintf(root + len_root_path, 
+        sizeof(root)-len_root_path, 
+        "/%s", 
+        req_path
+    );
+    if (written < 0 || (size_t)written >= sizeof(root) - len_root_path) return;
+
+
+    char final_path[PATH_MAX];
+    if(realpath(root, final_path) == NULL) {
+        fprintf(stderr, "realpath: %s\n", strerror(errno));
+        return;
+    }
+
+    if(strncmp(root, final_path, len_root_path) != 0 || final_path[len_root_path] != '/') // path traversal error
+    {
+        return;
+    }
+
+    struct stat st;
+    if (stat(final_path, &st) != 0 || !S_ISREG(st.st_mode)) return;
+
+    response->file = fopen(final_path, "rb");
+    
+    // TODO
+    // Заполнить response->BodyLen через fseek всякие
+    // Сделать код ошибок http
+    // Закрывать файл через fclose
 }
 
 void errorResponseHelper(httpStatus status, httpResponse *response) {
@@ -53,6 +98,17 @@ void endpoint(httpRequest *request, httpResponse *response) {
         else {
             body = "Server is okay bro!";
         }
+    }
+    else if(strncmp(path, "/static/", 8) == 0) {
+        if(strstr(request->method, "GET") == NULL) {
+            response->status = METHOD_NOT_ALLOWED;
+            body = "Method not allowed!";
+        }
+        // *file getter func*
+
+
+        fileGetter(DEFAULT_DOC_ROOT, path, response);
+        //if(response->file == NULL) ...;
     }
     else if(strncmp(path, "/echo/", 6) == 0) {
         body = path+6;
